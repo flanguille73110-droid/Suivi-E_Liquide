@@ -1,0 +1,6 @@
+{
+  "name": "Suivi Vape",
+  "description": "Application de suivi pour e-cigarette : historique du changement des résistances, durée de vie, préparation et quantité des e-liquides (DIY).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
