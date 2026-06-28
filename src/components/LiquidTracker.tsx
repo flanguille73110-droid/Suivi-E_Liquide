@@ -376,134 +376,119 @@ export default function LiquidTracker({
   };
 
   const handleRagnarokPrepareBatch = () => {
-    setErrorMessage(null);
-    setRefillMessage(null);
+    try {
+      setErrorMessage(null);
+      setRefillMessage(null);
 
-    if (!ragnarokBatch) {
-      setErrorMessage("⚠️ Impossible de lire les données de la cuve.");
-      return;
-    }
-
-    const neededBase = 500;
-    const neededBoosters = 10;
-    
-    let tempFull = typeof ragnarokBatch.fullConcentrateBottles === 'number' && !isNaN(ragnarokBatch.fullConcentrateBottles) ? ragnarokBatch.fullConcentrateBottles : 0;
-    let tempPartial = typeof ragnarokBatch.partialConcentrateVolume === 'number' && !isNaN(ragnarokBatch.partialConcentrateVolume) ? ragnarokBatch.partialConcentrateVolume : 0;
-
-    const baseStock = typeof ragnarokBatch.baseStock === 'number' && !isNaN(ragnarokBatch.baseStock) ? ragnarokBatch.baseStock : 0;
-    const boostersStock = typeof ragnarokBatch.boostersStock === 'number' && !isNaN(ragnarokBatch.boostersStock) ? ragnarokBatch.boostersStock : 0;
-    const currentVolume = typeof ragnarokBatch.currentVolume === 'number' && !isNaN(ragnarokBatch.currentVolume) ? ragnarokBatch.currentVolume : 0;
-    const recoveryVolume = typeof ragnarokBatch.recoveryVolume === 'number' && !isNaN(ragnarokBatch.recoveryVolume) ? ragnarokBatch.recoveryVolume : 0;
-
-    // Check if we have enough total volume of concentrate (35ml)
-    const totalAroma = tempFull * 30 + tempPartial;
-    const neededAroma = 35;
-
-    if (baseStock < neededBase || boostersStock < neededBoosters || totalAroma < neededAroma) {
-      const missing = [];
-      if (baseStock < neededBase) missing.push(`${neededBase - baseStock} ml de Base`);
-      if (boostersStock < neededBoosters) missing.push(`${neededBoosters - boostersStock} booster(s)`);
-      if (totalAroma < neededAroma) missing.push(`${neededAroma - totalAroma} ml d'Arôme (il vous manque du concentré)`);
-
-      setErrorMessage(`❌ Impossible de lancer la préparation ! Ingrédients manquants dans votre stock : ${missing.join(', ')}. Veuillez enregistrer vos achats de kit.`);
-      return;
-    }
-
-    // Unpack 1 full bottle into the partial volume if needed
-    if (tempPartial < 5) {
-      if (tempFull >= 1) {
-        tempFull -= 1;
-        tempPartial += 30;
-      }
-    }
-
-    // Consume 1 full bottle and 5ml from partial
-    if (tempFull < 1) {
-      if (tempPartial >= 35) {
-        tempPartial -= 35;
-      }
-    } else {
-      tempFull -= 1;
-      tempPartial -= 5;
-    }
-
-    const newConcentrateStock = tempFull * 30 + tempPartial;
-
-    // Pour leftover into the recovery bottle before setting main tank to exactly 635 ml
-    const leftover = currentVolume;
-    const newRecovery = Math.min(125, recoveryVolume + leftover);
-
-    const nowISO = new Date().toISOString();
-
-    // Archive current batch to history with safe date fallbacks
-    if (ragnarokBatch.preparedAt) {
-      let oldPreparedAt = ragnarokBatch.preparedAt;
-      const testDate = new Date(oldPreparedAt);
-      if (isNaN(testDate.getTime())) {
-        oldPreparedAt = nowISO;
+      if (!ragnarokBatch) {
+        setErrorMessage("⚠️ Impossible de lire les données de la cuve.");
+        return;
       }
 
-      let oldFirstRefilledAt = ragnarokBatch.firstRefilledAt;
-      if (oldFirstRefilledAt) {
-        const testFirstDate = new Date(oldFirstRefilledAt);
-        if (isNaN(testFirstDate.getTime())) {
-          oldFirstRefilledAt = undefined;
+      const neededBase = 500;
+      const neededBoosters = 10;
+      const neededAroma = 35;
+
+      const baseStock = typeof ragnarokBatch.baseStock === 'number' && !isNaN(ragnarokBatch.baseStock) ? ragnarokBatch.baseStock : 0;
+      const boostersStock = typeof ragnarokBatch.boostersStock === 'number' && !isNaN(ragnarokBatch.boostersStock) ? ragnarokBatch.boostersStock : 0;
+      const currentVolume = typeof ragnarokBatch.currentVolume === 'number' && !isNaN(ragnarokBatch.currentVolume) ? ragnarokBatch.currentVolume : 0;
+      const recoveryVolume = typeof ragnarokBatch.recoveryVolume === 'number' && !isNaN(ragnarokBatch.recoveryVolume) ? ragnarokBatch.recoveryVolume : 0;
+
+      let tempFull = typeof ragnarokBatch.fullConcentrateBottles === 'number' && !isNaN(ragnarokBatch.fullConcentrateBottles) ? ragnarokBatch.fullConcentrateBottles : 0;
+      let tempPartial = typeof ragnarokBatch.partialConcentrateVolume === 'number' && !isNaN(ragnarokBatch.partialConcentrateVolume) ? ragnarokBatch.partialConcentrateVolume : 0;
+
+      const totalAroma = tempFull * 30 + tempPartial;
+
+      if (baseStock < neededBase || boostersStock < neededBoosters || totalAroma < neededAroma) {
+        const missing = [];
+        if (baseStock < neededBase) missing.push(`${neededBase - baseStock} ml de Base`);
+        if (boostersStock < neededBoosters) missing.push(`${neededBoosters - boostersStock} booster(s)`);
+        if (totalAroma < neededAroma) missing.push(`${neededAroma - totalAroma} ml d'Arôme (il vous manque du concentré)`);
+
+        setErrorMessage(`❌ Impossible de lancer la préparation ! Ingrédients manquants dans votre stock : ${missing.join(', ')}. Veuillez enregistrer vos achats de kit.`);
+        return;
+      }
+
+      // Unpack 1 full bottle into the partial volume if needed
+      if (tempPartial < 5) {
+        if (tempFull >= 1) {
+          tempFull -= 1;
+          tempPartial += 30;
         }
       }
 
-      setRagnarokHistory(prev => {
-        const currentList = Array.isArray(prev) ? prev : [];
-        return [
-          {
-            id: Math.random().toString(36).substring(2, 9),
-            preparedAt: oldPreparedAt,
-            firstRefilledAt: oldFirstRefilledAt,
-            endedAt: nowISO
-          },
-          ...currentList
-        ];
+      // Consume 1 full bottle and 5ml from partial
+      if (tempFull < 1) {
+        if (tempPartial >= 35) {
+          tempPartial -= 35;
+        }
+      } else {
+        tempFull -= 1;
+        tempPartial -= 5;
+      }
+
+      const newConcentrateStock = tempFull * 30 + tempPartial;
+      const leftover = currentVolume;
+      const newRecovery = Math.min(125, recoveryVolume + leftover);
+      const nowISO = new Date().toISOString();
+
+      // Archive current batch to history if it has been prepared
+      if (ragnarokBatch.preparedAt) {
+        let oldPreparedAt = ragnarokBatch.preparedAt;
+        const testDate = new Date(oldPreparedAt);
+        if (isNaN(testDate.getTime())) {
+          oldPreparedAt = nowISO;
+        }
+
+        let oldFirstRefilledAt = ragnarokBatch.firstRefilledAt;
+        if (oldFirstRefilledAt) {
+          const testFirstDate = new Date(oldFirstRefilledAt);
+          if (isNaN(testFirstDate.getTime())) {
+            oldFirstRefilledAt = undefined;
+          }
+        }
+
+        setRagnarokHistory(prev => {
+          const currentList = Array.isArray(prev) ? prev : [];
+          return [
+            {
+              id: Math.random().toString(36).substring(2, 9),
+              preparedAt: oldPreparedAt,
+              firstRefilledAt: oldFirstRefilledAt,
+              endedAt: nowISO
+            },
+            ...currentList
+          ];
+        });
+      }
+
+      setRagnarokBatch(prev => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          currentVolume: 635,
+          recoveryVolume: newRecovery,
+          baseStock: Math.max(0, baseStock - neededBase),
+          boostersStock: Math.max(0, boostersStock - neededBoosters),
+          fullConcentrateBottles: tempFull,
+          partialConcentrateVolume: tempPartial,
+          concentrateStock: newConcentrateStock,
+          totalPrepared: (prev.totalPrepared || 0) + 1,
+          preparedAt: nowISO,
+          firstRefilledAt: undefined
+        };
       });
+
+      let successMsg = `🧪 Nouvelle préparation de 635 ml créée avec succès ! Vos stocks d'ingrédients ont été déduits (500ml base, 10 boosters, 1 flacon entier de 30ml de concentré et 5ml du flacon entamé).`;
+      if (leftover > 0) {
+        successMsg += ` De plus, les ${leftover} ml restants dans la cuve ont été reversés dans votre flacon de récupération.`;
+      }
+      setRefillMessage(successMsg);
+
+    } catch (err) {
+      console.error("Unexpected error in handleRagnarokPrepareBatch:", err);
+      setErrorMessage("⚠️ Une erreur inattendue est survenue lors de la préparation.");
     }
-
-    setRagnarokBatch(prev => {
-      const currentBatch = prev || {
-        currentVolume: 635,
-        baseStock: 500,
-        boostersStock: 10,
-        concentrateStock: 55,
-        fullConcentrateBottles: 1,
-        partialConcentrateVolume: 25,
-        totalPrepared: 1,
-        lastRefilledAt: undefined,
-        recoveryVolume: 0,
-        preparedAt: nowISO,
-        firstRefilledAt: undefined
-      };
-      
-      const currentBaseStock = typeof currentBatch.baseStock === 'number' && !isNaN(currentBatch.baseStock) ? currentBatch.baseStock : 500;
-      const currentBoostersStock = typeof currentBatch.boostersStock === 'number' && !isNaN(currentBatch.boostersStock) ? currentBatch.boostersStock : 10;
-      const currentTotalPrepared = typeof currentBatch.totalPrepared === 'number' && !isNaN(currentBatch.totalPrepared) ? currentBatch.totalPrepared : 1;
-
-      return {
-        ...currentBatch,
-        currentVolume: 635, // Reset to exactly 635 ml, never higher
-        recoveryVolume: newRecovery,
-        baseStock: Math.max(0, currentBaseStock - neededBase),
-        boostersStock: Math.max(0, currentBoostersStock - neededBoosters),
-        fullConcentrateBottles: tempFull,
-        partialConcentrateVolume: tempPartial,
-        concentrateStock: newConcentrateStock,
-        totalPrepared: currentTotalPrepared + 1,
-        preparedAt: nowISO,
-        firstRefilledAt: undefined
-      };
-    });
-
-    let successMsg = `🧪 Nouvelle préparation de 635 ml créée avec succès ! Vos stocks d'ingrédients ont été déduits (500ml base, 10 boosters, 1 flacon entier de 30ml de concentré et 5ml du flacon entamé).`;
-    if (leftover > 0) {
-      successMsg += ` De plus, les ${leftover} ml restants dans la cuve ont été reversés dans votre flacon de récupération.`;
-    }
-    setRefillMessage(successMsg);
   };
 
   const handleRagnarokBuyKit = (concentrateCount: 2 | 3) => {
@@ -511,12 +496,13 @@ export default function LiquidTracker({
     const addedAroma = concentrateCount * 30;
     
     setRagnarokBatch(prev => {
-      const newFull = prev.fullConcentrateBottles + concentrateCount;
-      const newConcentrateStock = newFull * 30 + prev.partialConcentrateVolume;
+      if (!prev) return prev;
+      const newFull = (prev.fullConcentrateBottles || 0) + concentrateCount;
+      const newConcentrateStock = newFull * 30 + (prev.partialConcentrateVolume || 0);
       return {
         ...prev,
-        baseStock: prev.baseStock + 1000,
-        boostersStock: prev.boostersStock + 20,
+        baseStock: (prev.baseStock || 0) + 1000,
+        boostersStock: (prev.boostersStock || 0) + 20,
         fullConcentrateBottles: newFull,
         concentrateStock: newConcentrateStock
       };
@@ -1567,20 +1553,26 @@ export default function LiquidTracker({
                   ? formatDate(actualEndedAt) 
                   : 'En attente du 1er rempotage de la cuve suivante';
 
-                const durationText = (item.firstRefilledAt && actualEndedAt) ? (() => {
-                  const dateCurrent = new Date(item.firstRefilledAt);
-                  const dateNext = new Date(actualEndedAt);
-                  if (isNaN(dateCurrent.getTime()) || isNaN(dateNext.getTime())) return null;
-                  const diffMs = dateNext.getTime() - dateCurrent.getTime();
-                  if (diffMs <= 0) return null;
-                  const totalDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-                  const weeks = Math.floor(totalDays / 7);
-                  const days = totalDays % 7;
-                  const parts = [];
-                  if (weeks > 0) parts.push(`${weeks} semaine${weeks > 1 ? 's' : ''}`);
-                  if (days > 0 || weeks === 0) parts.push(`${days} jour${days > 1 ? 's' : ''}`);
-                  return parts.join(' et ');
-                })() : null;
+                const durationText = (() => {
+                  try {
+                    if (!item.firstRefilledAt || !actualEndedAt) return null;
+                    const dateCurrent = new Date(item.firstRefilledAt);
+                    const dateNext = new Date(actualEndedAt);
+                    if (isNaN(dateCurrent.getTime()) || isNaN(dateNext.getTime())) return null;
+                    const diffMs = dateNext.getTime() - dateCurrent.getTime();
+                    if (diffMs <= 0) return null;
+                    const totalDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+                    const weeks = Math.floor(totalDays / 7);
+                    const days = totalDays % 7;
+                    const parts = [];
+                    if (weeks > 0) parts.push(`${weeks} semaine${weeks > 1 ? 's' : ''}`);
+                    if (days > 0 || weeks === 0) parts.push(`${days} jour${days > 1 ? 's' : ''}`);
+                    return parts.join(' et ');
+                  } catch (e) {
+                    console.error("Error calculating duration:", e);
+                    return null;
+                  }
+                })();
 
                 const isEditing = editingHistoryId === item.id;
 
