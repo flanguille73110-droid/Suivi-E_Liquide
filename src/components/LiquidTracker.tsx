@@ -718,10 +718,9 @@ export default function LiquidTracker({
 
                     {/* Progress bar */}
                     <div className="h-3 w-full bg-slate-950 rounded-full overflow-hidden border border-slate-850 p-0.5 relative mt-3">
-                      <motion.div
-                        className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-emerald-400 shadow-[0_0_8px_#22d3ee]"
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-emerald-400 shadow-[0_0_8px_#22d3ee] transition-all duration-500 ease-out"
                         style={{ width: `${Math.min(100, Math.max(0, isNaN(Number(ragnarokBatch?.currentVolume)) ? 0 : (Number(ragnarokBatch?.currentVolume || 0) / 635) * 100))}%` }}
-                        transition={{ type: 'spring', stiffness: 50 }}
                       />
                       {/* Mark at 100ml */}
                       <div className="absolute top-0 bottom-0 left-[15.7%] border-l border-dashed border-slate-800 pointer-events-none" title="Seuil 100ml" />
@@ -801,10 +800,9 @@ export default function LiquidTracker({
 
                     {/* Progress bar */}
                     <div className="h-3 w-full bg-slate-950 rounded-full overflow-hidden border border-slate-850 p-0.5 relative mt-3">
-                      <motion.div
-                        className="h-full rounded-full bg-gradient-to-r from-purple-500 to-purple-400 shadow-[0_0_8px_rgba(168,85,247,0.5)]"
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-purple-500 to-purple-400 shadow-[0_0_8px_rgba(168,85,247,0.5)] transition-all duration-500 ease-out"
                         style={{ width: `${Math.min(100, Math.max(0, isNaN(Number(ragnarokBatch?.recoveryVolume)) ? 0 : (Number(ragnarokBatch?.recoveryVolume || 0) / 125) * 100))}%` }}
-                        transition={{ type: 'spring', stiffness: 50 }}
                       />
                       {/* Mark at 100ml */}
                       <div className="absolute top-0 bottom-0 left-[80%] border-l border-dashed border-slate-800 pointer-events-none" title="Seuil 100ml" />
