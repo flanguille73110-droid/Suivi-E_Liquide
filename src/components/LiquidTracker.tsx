@@ -149,7 +149,11 @@ export default function LiquidTracker({
 
   // Save ragnarokHistory to localStorage
   React.useEffect(() => {
-    localStorage.setItem('vape_ragnarok_history', JSON.stringify(ragnarokHistory));
+    try {
+      localStorage.setItem('vape_ragnarok_history', JSON.stringify(ragnarokHistory));
+    } catch (e) {
+      console.warn("Unable to save ragnarok history to localStorage:", e);
+    }
   }, [ragnarokHistory]);
 
   // Date editing states for Ragnarök history
@@ -209,7 +213,11 @@ export default function LiquidTracker({
 
   // Save to localStorage
   React.useEffect(() => {
-    localStorage.setItem('vape_ragnarok_batch', JSON.stringify(ragnarokBatch));
+    try {
+      localStorage.setItem('vape_ragnarok_batch', JSON.stringify(ragnarokBatch));
+    } catch (e) {
+      console.warn("Unable to save ragnarok batch to localStorage:", e);
+    }
   }, [ragnarokBatch]);
 
   // Update times when forms open
@@ -371,20 +379,30 @@ export default function LiquidTracker({
     setErrorMessage(null);
     setRefillMessage(null);
 
+    if (!ragnarokBatch) {
+      setErrorMessage("⚠️ Impossible de lire les données de la cuve.");
+      return;
+    }
+
     const neededBase = 500;
     const neededBoosters = 10;
     
-    let tempFull = ragnarokBatch.fullConcentrateBottles;
-    let tempPartial = ragnarokBatch.partialConcentrateVolume;
+    let tempFull = typeof ragnarokBatch.fullConcentrateBottles === 'number' && !isNaN(ragnarokBatch.fullConcentrateBottles) ? ragnarokBatch.fullConcentrateBottles : 0;
+    let tempPartial = typeof ragnarokBatch.partialConcentrateVolume === 'number' && !isNaN(ragnarokBatch.partialConcentrateVolume) ? ragnarokBatch.partialConcentrateVolume : 0;
+
+    const baseStock = typeof ragnarokBatch.baseStock === 'number' && !isNaN(ragnarokBatch.baseStock) ? ragnarokBatch.baseStock : 0;
+    const boostersStock = typeof ragnarokBatch.boostersStock === 'number' && !isNaN(ragnarokBatch.boostersStock) ? ragnarokBatch.boostersStock : 0;
+    const currentVolume = typeof ragnarokBatch.currentVolume === 'number' && !isNaN(ragnarokBatch.currentVolume) ? ragnarokBatch.currentVolume : 0;
+    const recoveryVolume = typeof ragnarokBatch.recoveryVolume === 'number' && !isNaN(ragnarokBatch.recoveryVolume) ? ragnarokBatch.recoveryVolume : 0;
 
     // Check if we have enough total volume of concentrate (35ml)
     const totalAroma = tempFull * 30 + tempPartial;
     const neededAroma = 35;
 
-    if (ragnarokBatch.baseStock < neededBase || ragnarokBatch.boostersStock < neededBoosters || totalAroma < neededAroma) {
+    if (baseStock < neededBase || boostersStock < neededBoosters || totalAroma < neededAroma) {
       const missing = [];
-      if (ragnarokBatch.baseStock < neededBase) missing.push(`${neededBase - ragnarokBatch.baseStock} ml de Base`);
-      if (ragnarokBatch.boostersStock < neededBoosters) missing.push(`${neededBoosters - ragnarokBatch.boostersStock} booster(s)`);
+      if (baseStock < neededBase) missing.push(`${neededBase - baseStock} ml de Base`);
+      if (boostersStock < neededBoosters) missing.push(`${neededBoosters - boostersStock} booster(s)`);
       if (totalAroma < neededAroma) missing.push(`${neededAroma - totalAroma} ml d'Arôme (il vous manque du concentré)`);
 
       setErrorMessage(`❌ Impossible de lancer la préparation ! Ingrédients manquants dans votre stock : ${missing.join(', ')}. Veuillez enregistrer vos achats de kit.`);
@@ -412,21 +430,34 @@ export default function LiquidTracker({
     const newConcentrateStock = tempFull * 30 + tempPartial;
 
     // Pour leftover into the recovery bottle before setting main tank to exactly 635 ml
-    const leftover = ragnarokBatch.currentVolume;
-    const currentRecovery = ragnarokBatch.recoveryVolume || 0;
-    const newRecovery = Math.min(125, currentRecovery + leftover);
+    const leftover = currentVolume;
+    const newRecovery = Math.min(125, recoveryVolume + leftover);
 
     const nowISO = new Date().toISOString();
 
-    // Archive current batch to history
+    // Archive current batch to history with safe date fallbacks
     if (ragnarokBatch.preparedAt) {
+      let oldPreparedAt = ragnarokBatch.preparedAt;
+      const testDate = new Date(oldPreparedAt);
+      if (isNaN(testDate.getTime())) {
+        oldPreparedAt = nowISO;
+      }
+
+      let oldFirstRefilledAt = ragnarokBatch.firstRefilledAt;
+      if (oldFirstRefilledAt) {
+        const testFirstDate = new Date(oldFirstRefilledAt);
+        if (isNaN(testFirstDate.getTime())) {
+          oldFirstRefilledAt = undefined;
+        }
+      }
+
       setRagnarokHistory(prev => {
         const currentList = Array.isArray(prev) ? prev : [];
         return [
           {
             id: Math.random().toString(36).substring(2, 9),
-            preparedAt: ragnarokBatch.preparedAt || nowISO,
-            firstRefilledAt: ragnarokBatch.firstRefilledAt,
+            preparedAt: oldPreparedAt,
+            firstRefilledAt: oldFirstRefilledAt,
             endedAt: nowISO
           },
           ...currentList
@@ -687,7 +718,7 @@ export default function LiquidTracker({
                     <div className="h-3 w-full bg-slate-950 rounded-full overflow-hidden border border-slate-850 p-0.5 relative mt-3">
                       <motion.div
                         className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-emerald-400 shadow-[0_0_8px_#22d3ee]"
-                        style={{ width: `${Math.min(100, (ragnarokBatch.currentVolume / 635) * 100)}%` }}
+                        style={{ width: `${Math.min(100, Math.max(0, isNaN(Number(ragnarokBatch?.currentVolume)) ? 0 : (Number(ragnarokBatch?.currentVolume || 0) / 635) * 100))}%` }}
                         transition={{ type: 'spring', stiffness: 50 }}
                       />
                       {/* Mark at 100ml */}
@@ -770,7 +801,7 @@ export default function LiquidTracker({
                     <div className="h-3 w-full bg-slate-950 rounded-full overflow-hidden border border-slate-850 p-0.5 relative mt-3">
                       <motion.div
                         className="h-full rounded-full bg-gradient-to-r from-purple-500 to-purple-400 shadow-[0_0_8px_rgba(168,85,247,0.5)]"
-                        style={{ width: `${Math.min(100, (((ragnarokBatch.recoveryVolume || 0) / 125) * 100))}%` }}
+                        style={{ width: `${Math.min(100, Math.max(0, isNaN(Number(ragnarokBatch?.recoveryVolume)) ? 0 : (Number(ragnarokBatch?.recoveryVolume || 0) / 125) * 100))}%` }}
                         transition={{ type: 'spring', stiffness: 50 }}
                       />
                       {/* Mark at 100ml */}
