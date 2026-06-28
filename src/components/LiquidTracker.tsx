@@ -420,30 +420,53 @@ export default function LiquidTracker({
 
     // Archive current batch to history
     if (ragnarokBatch.preparedAt) {
-      setRagnarokHistory(prev => [
-        {
-          id: Math.random().toString(36).substring(2, 9),
-          preparedAt: ragnarokBatch.preparedAt || nowISO,
-          firstRefilledAt: ragnarokBatch.firstRefilledAt,
-          endedAt: nowISO
-        },
-        ...prev
-      ]);
+      setRagnarokHistory(prev => {
+        const currentList = Array.isArray(prev) ? prev : [];
+        return [
+          {
+            id: Math.random().toString(36).substring(2, 9),
+            preparedAt: ragnarokBatch.preparedAt || nowISO,
+            firstRefilledAt: ragnarokBatch.firstRefilledAt,
+            endedAt: nowISO
+          },
+          ...currentList
+        ];
+      });
     }
 
-    setRagnarokBatch(prev => ({
-      ...prev,
-      currentVolume: 635, // Reset to exactly 635 ml, never higher
-      recoveryVolume: newRecovery,
-      baseStock: prev.baseStock - neededBase,
-      boostersStock: prev.boostersStock - neededBoosters,
-      fullConcentrateBottles: tempFull,
-      partialConcentrateVolume: tempPartial,
-      concentrateStock: newConcentrateStock,
-      totalPrepared: prev.totalPrepared + 1,
-      preparedAt: nowISO,
-      firstRefilledAt: undefined
-    }));
+    setRagnarokBatch(prev => {
+      const currentBatch = prev || {
+        currentVolume: 635,
+        baseStock: 500,
+        boostersStock: 10,
+        concentrateStock: 55,
+        fullConcentrateBottles: 1,
+        partialConcentrateVolume: 25,
+        totalPrepared: 1,
+        lastRefilledAt: undefined,
+        recoveryVolume: 0,
+        preparedAt: nowISO,
+        firstRefilledAt: undefined
+      };
+      
+      const currentBaseStock = typeof currentBatch.baseStock === 'number' && !isNaN(currentBatch.baseStock) ? currentBatch.baseStock : 500;
+      const currentBoostersStock = typeof currentBatch.boostersStock === 'number' && !isNaN(currentBatch.boostersStock) ? currentBatch.boostersStock : 10;
+      const currentTotalPrepared = typeof currentBatch.totalPrepared === 'number' && !isNaN(currentBatch.totalPrepared) ? currentBatch.totalPrepared : 1;
+
+      return {
+        ...currentBatch,
+        currentVolume: 635, // Reset to exactly 635 ml, never higher
+        recoveryVolume: newRecovery,
+        baseStock: Math.max(0, currentBaseStock - neededBase),
+        boostersStock: Math.max(0, currentBoostersStock - neededBoosters),
+        fullConcentrateBottles: tempFull,
+        partialConcentrateVolume: tempPartial,
+        concentrateStock: newConcentrateStock,
+        totalPrepared: currentTotalPrepared + 1,
+        preparedAt: nowISO,
+        firstRefilledAt: undefined
+      };
+    });
 
     let successMsg = `🧪 Nouvelle préparation de 635 ml créée avec succès ! Vos stocks d'ingrédients ont été déduits (500ml base, 10 boosters, 1 flacon entier de 30ml de concentré et 5ml du flacon entamé).`;
     if (leftover > 0) {
