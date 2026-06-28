@@ -632,6 +632,7 @@ export default function LiquidTracker({
         <AnimatePresence mode="wait">
           {refillMessage && (
             <motion.div
+              key="refill-success-message"
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
@@ -655,6 +656,7 @@ export default function LiquidTracker({
 
           {errorMessage && (
             <motion.div
+              key="refill-error-message"
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
@@ -1157,6 +1159,7 @@ export default function LiquidTracker({
         <AnimatePresence>
           {showAddForm && (
             <motion.div
+              key="add-liquid-form-wrapper"
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
