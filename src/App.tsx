@@ -197,6 +197,11 @@ export default function App() {
     savePurchases(filtered);
   };
 
+  const handleUpdatePurchaseDate = (id: string, newDate: string) => {
+    const updated = purchases.map(p => p.id === id ? { ...p, date: newDate } : p);
+    savePurchases(updated);
+  };
+
   // --- COIL HANDLERS ---
   const handleAddCoil = (newCoilData: Omit<CoilLog, 'id'>) => {
     // Auto-replace any current active coil
@@ -742,6 +747,7 @@ export default function App() {
                 onDeletePurchase={handleDeletePurchase}
                 purchaseProducts={purchaseProducts}
                 onAddPresetProduct={handleAddPurchaseProduct}
+                onUpdatePurchaseDate={handleUpdatePurchaseDate}
               />
             </motion.div>
           )}

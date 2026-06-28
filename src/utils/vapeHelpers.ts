@@ -25,6 +25,9 @@ export function formatDate(dateStr: string): string {
  */
 export function getParisDateTimeLocalString(dateObj: Date = new Date()): string {
   try {
+    if (isNaN(dateObj.getTime())) {
+      dateObj = new Date();
+    }
     const formatter = new Intl.DateTimeFormat('fr-FR', {
       timeZone: 'Europe/Paris',
       year: 'numeric',
@@ -39,7 +42,11 @@ export function getParisDateTimeLocalString(dateObj: Date = new Date()): string 
     // Map will contain year, month, day, hour, minute.
     return `${map.year}-${map.month}-${map.day}T${map.hour}:${map.minute}`;
   } catch (e) {
-    return dateObj.toISOString().substring(0, 16);
+    try {
+      return dateObj.toISOString().substring(0, 16);
+    } catch (innerErr) {
+      return new Date().toISOString().substring(0, 16);
+    }
   }
 }
 
@@ -77,7 +84,11 @@ export function parisDateTimeLocalToISO(dateTimeStr: string): string {
     const correctDate = new Date(locDate.getTime() + diffMs);
     return correctDate.toISOString();
   } catch (e) {
-    return new Date(dateTimeStr).toISOString();
+    try {
+      return new Date(dateTimeStr).toISOString();
+    } catch (inner) {
+      return new Date().toISOString();
+    }
   }
 }
 

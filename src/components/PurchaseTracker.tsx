@@ -18,6 +18,7 @@ interface PurchaseTrackerProps {
   onDeletePurchase: (id: string) => void;
   purchaseProducts?: string[];
   onAddPresetProduct?: (name: string) => boolean;
+  onUpdatePurchaseDate?: (id: string, newDate: string) => void;
 }
 
 export default function PurchaseTracker({ 
@@ -25,13 +26,29 @@ export default function PurchaseTracker({
   onAddPurchase, 
   onDeletePurchase,
   purchaseProducts,
-  onAddPresetProduct
+  onAddPresetProduct,
+  onUpdatePurchaseDate
 }: PurchaseTrackerProps) {
   const [showAddForm, setShowAddForm] = useState(false);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [purchaseDate, setPurchaseDate] = useState(getParisDateTimeLocalString());
   const [purchaseIdToDelete, setPurchaseIdToDelete] = useState<string | null>(null);
+  const [editingPurchaseId, setEditingPurchaseId] = useState<string | null>(null);
+  const [tempEditDate, setTempEditDate] = useState<string>('');
+
+  const handleStartEditDate = (id: string, currentDateISO: string) => {
+    setEditingPurchaseId(id);
+    const dateObj = new Date(currentDateISO);
+    setTempEditDate(getParisDateTimeLocalString(isNaN(dateObj.getTime()) ? new Date() : dateObj));
+  };
+
+  const handleSaveEditDate = (id: string) => {
+    if (onUpdatePurchaseDate) {
+      onUpdatePurchaseDate(id, parisDateTimeLocalToISO(tempEditDate));
+    }
+    setEditingPurchaseId(null);
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -230,10 +247,42 @@ export default function PurchaseTracker({
                       <h4 className="text-sm font-bold text-white leading-snug">{purchase.title}</h4>
                       <p className="text-xs text-slate-400 mt-1 leading-relaxed whitespace-pre-wrap">{purchase.description}</p>
                       
-                      <div className="flex items-center gap-1.5 mt-2.5 text-[10px] text-slate-500 font-bold uppercase tracking-wider font-mono">
-                        <Calendar className="w-3.5 h-3.5 text-slate-600" />
-                        <span>Enregistré le {formatDate(purchase.date)}</span>
-                      </div>
+                      {editingPurchaseId === purchase.id ? (
+                        <div className="flex flex-wrap items-center gap-2 mt-2" onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="datetime-local"
+                            value={tempEditDate}
+                            onChange={(e) => setTempEditDate(e.target.value)}
+                            className="bg-slate-950 border border-slate-800 focus:border-cyan-500 rounded-lg px-2.5 py-1.5 text-xs text-white font-medium outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleSaveEditDate(purchase.id)}
+                            className="px-2.5 py-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 hover:text-emerald-300 border border-emerald-500/20 rounded-lg text-[10px] font-bold uppercase transition-all cursor-pointer"
+                            title="Enregistrer"
+                          >
+                            Valider
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingPurchaseId(null)}
+                            className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 rounded-lg text-[10px] font-bold uppercase transition-all cursor-pointer"
+                            title="Annuler"
+                          >
+                            Annuler
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleStartEditDate(purchase.id, purchase.date)}
+                          className="flex items-center gap-1.5 mt-2.5 text-[10px] text-slate-500 hover:text-cyan-400 font-bold uppercase tracking-wider font-mono transition-colors text-left bg-transparent border-0 cursor-pointer p-0"
+                          title="Cliquez pour changer la date"
+                        >
+                          <Calendar className="w-3.5 h-3.5 text-slate-600" />
+                          <span>Enregistré le {formatDate(purchase.date)} <span className="text-cyan-500/60 normal-case font-sans ml-1 hover:underline">(Cliquer pour modifier)</span></span>
+                        </button>
+                      )}
                     </div>
                   </div>
 

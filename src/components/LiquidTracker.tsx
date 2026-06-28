@@ -63,33 +63,7 @@ export default function LiquidTracker({
     preparedAt?: string;
     firstRefilledAt?: string;
   }>(() => {
-    const saved = localStorage.getItem('vape_ragnarok_batch');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        // If properties aren't in parsed yet, initialize them from concentrateStock
-        if (parsed.fullConcentrateBottles === undefined) {
-          const totalVol = parsed.concentrateStock !== undefined ? parsed.concentrateStock : 55;
-          parsed.fullConcentrateBottles = Math.floor(totalVol / 30);
-          parsed.partialConcentrateVolume = totalVol % 30;
-        }
-        if (parsed.recoveryVolume === undefined) {
-          parsed.recoveryVolume = 0;
-        }
-        if (parsed.preparedAt === undefined) {
-          parsed.preparedAt = new Date().toISOString();
-        }
-        return parsed;
-      } catch (e) {
-        // fallback
-      }
-    }
-    // Default representing the user's situation after their first preparation
-    // of 635ml from their initial purchases:
-    // Bought: 1000ml base, 20 boosters, 90ml concentrate (3x30ml)
-    // Used for 1st batch: 500ml base, 10 boosters, 35ml concentrate
-    // Remaining in stock: 500ml base, 10 boosters, 55ml concentrate
-    return {
+    const defaultBatch = {
       currentVolume: 635,
       baseStock: 500,
       boostersStock: 10,
@@ -102,6 +76,49 @@ export default function LiquidTracker({
       preparedAt: new Date().toISOString(),
       firstRefilledAt: undefined
     };
+
+    const saved = localStorage.getItem('vape_ragnarok_batch');
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === 'object') {
+          const currentVolume = typeof parsed.currentVolume === 'number' && !isNaN(parsed.currentVolume) ? parsed.currentVolume : defaultBatch.currentVolume;
+          const baseStock = typeof parsed.baseStock === 'number' && !isNaN(parsed.baseStock) ? parsed.baseStock : defaultBatch.baseStock;
+          const boostersStock = typeof parsed.boostersStock === 'number' && !isNaN(parsed.boostersStock) ? parsed.boostersStock : defaultBatch.boostersStock;
+          const totalPrepared = typeof parsed.totalPrepared === 'number' && !isNaN(parsed.totalPrepared) ? parsed.totalPrepared : defaultBatch.totalPrepared;
+          const lastRefilledAt = typeof parsed.lastRefilledAt === 'string' ? parsed.lastRefilledAt : defaultBatch.lastRefilledAt;
+          const recoveryVolume = typeof parsed.recoveryVolume === 'number' && !isNaN(parsed.recoveryVolume) ? parsed.recoveryVolume : defaultBatch.recoveryVolume;
+          const preparedAt = typeof parsed.preparedAt === 'string' ? parsed.preparedAt : defaultBatch.preparedAt;
+          const firstRefilledAt = typeof parsed.firstRefilledAt === 'string' ? parsed.firstRefilledAt : defaultBatch.firstRefilledAt;
+
+          let concentrateStock = typeof parsed.concentrateStock === 'number' && !isNaN(parsed.concentrateStock) ? parsed.concentrateStock : defaultBatch.concentrateStock;
+          let fullConcentrateBottles = typeof parsed.fullConcentrateBottles === 'number' && !isNaN(parsed.fullConcentrateBottles) ? parsed.fullConcentrateBottles : undefined;
+          let partialConcentrateVolume = typeof parsed.partialConcentrateVolume === 'number' && !isNaN(parsed.partialConcentrateVolume) ? parsed.partialConcentrateVolume : undefined;
+
+          if (fullConcentrateBottles === undefined || partialConcentrateVolume === undefined) {
+            fullConcentrateBottles = Math.floor(concentrateStock / 30);
+            partialConcentrateVolume = concentrateStock % 30;
+          }
+
+          return {
+            currentVolume,
+            baseStock,
+            boostersStock,
+            concentrateStock,
+            fullConcentrateBottles,
+            partialConcentrateVolume,
+            totalPrepared,
+            lastRefilledAt,
+            recoveryVolume,
+            preparedAt,
+            firstRefilledAt
+          };
+        }
+      } catch (e) {
+        // fallback
+      }
+    }
+    return defaultBatch;
   });
 
   const [ragnarokHistory, setRagnarokHistory] = useState<{
@@ -113,7 +130,16 @@ export default function LiquidTracker({
     const saved = localStorage.getItem('vape_ragnarok_history');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          // Filter out any corrupted entries and map cleanly
+          return parsed.filter(item => item && typeof item === 'object' && item.id && item.preparedAt).map(item => ({
+            id: String(item.id),
+            preparedAt: String(item.preparedAt),
+            firstRefilledAt: item.firstRefilledAt ? String(item.firstRefilledAt) : undefined,
+            endedAt: item.endedAt ? String(item.endedAt) : ''
+          }));
+        }
       } catch (e) {
         // fallback
       }
