@@ -262,13 +262,18 @@ export default function App() {
   };
 
   // --- LIQUID HANDLERS ---
-  const handleAddLiquid = (newLiquidData: Omit<LiquidBatch, 'id' | 'isFinished'>) => {
+  const handleAddLiquid = (newLiquidData: Omit<LiquidBatch, 'id' | 'isFinished'>, autoFinishActive = false) => {
+    const nowISO = new Date().toISOString();
+    const cleanActiveLiquids = autoFinishActive
+      ? liquids.map(l => l.isFinished ? l : { ...l, isFinished: true, finishedAt: nowISO })
+      : liquids;
+
     const newLiquid: LiquidBatch = {
       ...newLiquidData,
       id: `liq-${Date.now()}`,
       isFinished: false
     };
-    saveLiquids([newLiquid, ...liquids]);
+    saveLiquids([newLiquid, ...cleanActiveLiquids]);
   };
 
   const handleToggleFinished = (id: string) => {

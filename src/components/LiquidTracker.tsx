@@ -25,7 +25,7 @@ import { formatDate, getParisDateTimeLocalString, parisDateTimeLocalToISO } from
 
 interface LiquidTrackerProps {
   liquids: LiquidBatch[];
-  onAddLiquid: (liquid: Omit<LiquidBatch, 'id' | 'isFinished'>) => void;
+  onAddLiquid: (liquid: Omit<LiquidBatch, 'id' | 'isFinished'>, autoFinishActive?: boolean) => void;
   onToggleFinished: (id: string) => void;
   onDeleteLiquid: (id: string) => void;
   onAddPurchase?: (title: string, description: string) => void;
@@ -311,7 +311,7 @@ export default function LiquidTracker({
       pgVgRatio: "50/50",
       aromaPercent: 5.5, // 35ml out of 635ml is ~5.51%
       notes: "Rempoté de la grande préparation de 635ml"
-    });
+    }, true);
 
     if (newVolume <= 135) {
       setRefillMessage(`✅ Flacon de 100 ml rempli avec succès ! ⚠️ ATTENTION : il ne reste plus que ${newVolume} ml dans votre préparation principale (presque 100 ml restants). Pensez à relancer une préparation de 635 ml !`);
@@ -370,7 +370,7 @@ export default function LiquidTracker({
       pgVgRatio: "50/50",
       aromaPercent: 5.5, // Same as standard
       notes: "Rempoté depuis le flacon de récupération (restes de cuve)"
-    });
+    }, true);
 
     setRefillMessage(`✅ Flacon de 100 ml rempli avec succès depuis le flacon de récupération ! Le grand flacon de 635 ml n'a pas été décompté. Reste dans le flacon de récupération : ${newRecovery} ml.`);
   };
@@ -1351,24 +1351,52 @@ export default function LiquidTracker({
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4" id="active-liquids-list">
-              {activeLiquids.map((liquid) => (
-                <div 
-                  key={liquid.id} 
-                  className="bg-slate-900 border border-slate-850/80 p-5 rounded-2xl hover:border-slate-800 transition-all flex flex-col justify-between relative overflow-hidden"
-                  id={`liquid-item-${liquid.id}`}
-                >
-                  <div className="space-y-3">
-                    <div className="flex justify-between items-start gap-4">
-                      <div>
-                        <h4 className="font-bold text-white text-base font-display">{liquid.name}</h4>
-                        <p className="text-xs text-slate-400 mt-1 flex items-center gap-1.5">
-                          <Calendar className="w-3.5 h-3.5 text-slate-500" /> Rempoté le {formatDate(liquid.preparedAt)}
-                        </p>
+              {activeLiquids.map((liquid) => {
+                const durationText = (() => {
+                  try {
+                    if (!liquid.preparedAt) return null;
+                    const dateCurrent = new Date(liquid.preparedAt);
+                    const dateEnd = new Date();
+                    if (isNaN(dateCurrent.getTime())) return null;
+                    const diffMs = dateEnd.getTime() - dateCurrent.getTime();
+                    if (diffMs <= 0) return "0 j";
+                    const totalDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+                    const weeks = Math.floor(totalDays / 7);
+                    const days = totalDays % 7;
+                    
+                    const parts = [];
+                    if (weeks > 0) parts.push(`${weeks} sem`);
+                    if (days > 0 || weeks === 0) parts.push(`${days} j`);
+                    return parts.join(' et ');
+                  } catch (e) {
+                    return null;
+                  }
+                })();
+
+                return (
+                  <div 
+                    key={liquid.id} 
+                    className="bg-slate-900 border border-slate-850/80 p-5 rounded-2xl hover:border-slate-800 transition-all flex flex-col justify-between relative overflow-hidden"
+                    id={`liquid-item-${liquid.id}`}
+                  >
+                    <div className="space-y-3">
+                      <div className="flex justify-between items-start gap-4">
+                        <div>
+                          <h4 className="font-bold text-white text-base font-display">{liquid.name}</h4>
+                          <p className="text-xs text-slate-400 mt-1 flex items-center gap-1.5">
+                            <Calendar className="w-3.5 h-3.5 text-slate-500" /> Rempoté le {formatDate(liquid.preparedAt)}
+                          </p>
+                          {durationText && (
+                            <div className="text-[11px] text-emerald-400 font-medium flex items-center gap-1.5 mt-1.5">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
+                              <span>En cours : <span className="font-bold text-emerald-300">{durationText}</span></span>
+                            </div>
+                          )}
+                        </div>
+                        <span className="text-sm font-bold bg-slate-950 text-cyan-400 border border-slate-850 px-3 py-1 rounded-xl font-mono shrink-0">
+                          {liquid.quantityMl} ml
+                        </span>
                       </div>
-                      <span className="text-sm font-bold bg-slate-950 text-cyan-400 border border-slate-850 px-3 py-1 rounded-xl font-mono shrink-0">
-                        {liquid.quantityMl} ml
-                      </span>
-                    </div>
 
                     <div className="flex gap-1.5 flex-wrap">
                       {liquid.nicotineMg !== undefined && (
@@ -1416,7 +1444,8 @@ export default function LiquidTracker({
                     </button>
                   </div>
                 </div>
-              ))}
+              );
+            })}
             </div>
           )}
         </div>
@@ -1432,6 +1461,27 @@ export default function LiquidTracker({
             <div className="bg-slate-900 border border-slate-850 rounded-2xl divide-y divide-slate-850 overflow-hidden" id="finished-liquids-list">
               {finishedLiquids.map((liquid) => {
                 const isEditingLiquid = editingLiquidId === liquid.id;
+
+                const durationText = (() => {
+                  try {
+                    if (!liquid.preparedAt) return null;
+                    const dateCurrent = new Date(liquid.preparedAt);
+                    const dateEnd = liquid.finishedAt ? new Date(liquid.finishedAt) : new Date();
+                    if (isNaN(dateCurrent.getTime()) || isNaN(dateEnd.getTime())) return null;
+                    const diffMs = dateEnd.getTime() - dateCurrent.getTime();
+                    if (diffMs <= 0) return "0 j";
+                    const totalDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+                    const weeks = Math.floor(totalDays / 7);
+                    const days = totalDays % 7;
+                    
+                    const parts = [];
+                    if (weeks > 0) parts.push(`${weeks} sem`);
+                    if (days > 0 || weeks === 0) parts.push(`${days} j`);
+                    return parts.join(' et ');
+                  } catch (e) {
+                    return null;
+                  }
+                })();
 
                 return (
                   <div 
@@ -1495,7 +1545,13 @@ export default function LiquidTracker({
                               <span>Terminé : {formatDate(liquid.finishedAt)}</span>
                             )}
                           </div>
-                          <div className="flex items-center gap-4 mt-1">
+                          {durationText && (
+                            <div className="text-[11px] text-emerald-400 font-medium flex items-center gap-1.5 mt-1">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
+                              <span>Durée : <span className="font-bold text-emerald-300">{durationText}</span> {liquid.finishedAt ? "(de rempoté jusqu'à la date de fin)" : "(de rempoté jusqu'à aujourd'hui)"}</span>
+                            </div>
+                          )}
+                          <div className="flex items-center gap-4 mt-1.5">
                             <button
                               type="button"
                               onClick={() => startEditingLiquidDates(liquid)}
@@ -1551,15 +1607,15 @@ export default function LiquidTracker({
                 
                 const dateFinStr = actualEndedAt 
                   ? formatDate(actualEndedAt) 
-                  : 'En attente du 1er rempotage de la cuve suivante';
+                  : '-';
 
                 const durationText = (() => {
                   try {
-                    if (!item.firstRefilledAt || !actualEndedAt) return null;
+                    if (!item.firstRefilledAt) return null;
                     const dateCurrent = new Date(item.firstRefilledAt);
-                    const dateNext = new Date(actualEndedAt);
-                    if (isNaN(dateCurrent.getTime()) || isNaN(dateNext.getTime())) return null;
-                    const diffMs = dateNext.getTime() - dateCurrent.getTime();
+                    const dateEnd = actualEndedAt ? new Date(actualEndedAt) : new Date();
+                    if (isNaN(dateCurrent.getTime()) || isNaN(dateEnd.getTime())) return null;
+                    const diffMs = dateEnd.getTime() - dateCurrent.getTime();
                     if (diffMs <= 0) return null;
                     const totalDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
                     const weeks = Math.floor(totalDays / 7);
@@ -1660,7 +1716,7 @@ export default function LiquidTracker({
                       {durationText && (
                         <div className="text-[11px] text-emerald-400 font-medium flex items-center gap-1.5 mt-1">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
-                          <span>Durée : <span className="font-bold text-emerald-300">{durationText}</span> (du 1er rempotage de cette cuve jusqu&apos;au 1er rempotage de la cuve suivante)</span>
+                          <span>Durée : <span className="font-bold text-emerald-300">{durationText}</span> {actualEndedAt ? "(du 1er rempotage de cette cuve jusqu'au 1er rempotage de la cuve suivante)" : "(du 1er rempotage de cette cuve jusqu'à aujourd'hui)"}</span>
                         </div>
                       )}
                     </div>
